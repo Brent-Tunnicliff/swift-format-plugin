@@ -1,0 +1,1 @@
+../../Sources/LintBuildPluginCore/CommandBuilder.swift

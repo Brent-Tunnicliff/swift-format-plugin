@@ -1,0 +1,34 @@
+{
+  "configurations" : [
+    {
+      "id" : "06A02082-DDFF-4737-8C85-B3369AAD72F3",
+      "name" : "Test Scheme Action",
+      "options" : {
+
+      }
+    }
+  ],
+  "defaultOptions" : {
+    "defaultTestExecutionTimeAllowance" : 60,
+    "performanceAntipatternCheckerEnabled" : true,
+    "testExecutionOrdering" : "random",
+    "testTimeoutsEnabled" : true
+  },
+  "testTargets" : [
+    {
+      "target" : {
+        "containerPath" : "container:",
+        "identifier" : "InternalDebuggingTarget",
+        "name" : "InternalDebuggingTarget"
+      }
+    },
+    {
+      "target" : {
+        "containerPath" : "container:",
+        "identifier" : "LintBuildPluginCoreTests",
+        "name" : "LintBuildPluginCoreTests"
+      }
+    }
+  ],
+  "version" : 1
+}

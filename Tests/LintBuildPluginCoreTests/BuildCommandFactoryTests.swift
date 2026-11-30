@@ -1,0 +1,289 @@
+// Copyright © 2026 Brent Tunnicliff <brent@tunnicliff.dev>
+
+import Foundation
+import Testing
+@testable import LintBuildPluginCore
+
+struct BuildCommandFactoryTests {
+    private let commandBuilder: CommandBuilder
+    private let mockFileManager = MockFileManager()
+
+    init() {
+        self.commandBuilder = CommandBuilder(fileManager: mockFileManager)
+    }
+}
+
+// MARK: - Tests: buildLintCommand
+
+extension BuildCommandFactoryTests {
+    /// General high level comparison of whole buildLintCommand response.
+    @Test
+    func buildLintCommandEquals() throws {
+        let executable = try URL.defaultExecutable
+        let pluginWorkDirectory = try URL.defaultPluginWorkDirectory
+
+        let expectedResult = try CommandBuilder.Configuration(
+            displayName: """
+                Linting the source code: /path/to/tool format lint --parallel \
+                /path/to/file/one.swift /path/to/file/two.swift
+                """,
+            executable: executable,
+            arguments: [
+                "format",
+                "lint",
+                "--parallel",
+                "/path/to/file/one.swift",
+                "/path/to/file/two.swift",
+            ],
+            environment: [:],
+            inputFiles: [
+                .defaultFile(name: "one.swift"),
+                .defaultFile(name: "two.swift"),
+            ],
+            outputFiles: [
+                pluginWorkDirectory.appending(path: "lint.stamp")
+            ]
+        )
+
+        let command = try commandBuilder.buildLintCommand(
+            executable: executable,
+            pluginWorkDirectory: pluginWorkDirectory,
+            files: .defaultFiles
+        )
+
+        #expect(command == expectedResult)
+    }
+
+    @Test(arguments: [
+        ["/not/a/swift/file"],
+        [],
+    ])
+    func buildLintCommandReturnsNilWhenNoSwiftFiles(inputFiles: [String]) throws {
+        let command = try commandBuilder.buildLintCommand(
+            executable: .defaultExecutable,
+            pluginWorkDirectory: .defaultPluginWorkDirectory,
+            files: inputFiles.map {
+                try #require(URL(string: $0))
+            }
+        )
+
+        #expect(command == nil)
+    }
+
+    @Test(
+        arguments: [
+            (
+                executable: "/path/to/tool",
+                files: [
+                    "/path/to/file/one.swift",
+                    "/path/to/file/two.swift",
+                    // non-swift files are ignored.
+                    "/path/to/file/three",
+                ],
+                expectedResult: """
+                Linting the source code: /path/to/tool format lint --parallel \
+                /path/to/file/one.swift /path/to/file/two.swift
+                """
+            ),
+            (
+                executable: "lotsa_files",
+                files: (1...100).map { "file_\($0).swift" },
+                expectedResult: """
+                Linting the source code: lotsa_files format lint --parallel \
+                \((1...100).map { "file_\($0).swift" }.joined(separator: " "))
+                """
+            ),
+        ] as [(executable: String, files: [String], expectedResult: String)]
+    )
+    func buildLintCommandDisplayName(executable: String, files: [String], expectedResult: String) throws {
+        let executable = try #require(URL(string: executable))
+        let files = try files.map {
+            try #require(URL(string: $0))
+        }
+
+        let command = try #require(
+            try commandBuilder.buildLintCommand(
+                executable: executable,
+                pluginWorkDirectory: .defaultPluginWorkDirectory,
+                files: files
+            )
+        )
+
+        #expect(command.displayName == expectedResult)
+    }
+
+    /// Expect the command to use the same executable as passed in.
+    @Test(arguments: [
+        "/path/to/tool",
+        "hello",
+    ])
+    func buildLintCommandExecutable(_ argument: String) throws {
+        let executable = try #require(URL(string: argument))
+        let command = try #require(
+            try commandBuilder.buildLintCommand(
+                executable: executable,
+                pluginWorkDirectory: .defaultPluginWorkDirectory,
+                files: .defaultFiles
+            )
+        )
+
+        #expect(command.executable == executable)
+    }
+
+    @Test(
+        arguments: [
+            (
+                inputFiles: [
+                    "/path/to/file/one.swift",
+                    "/path/to/file/two.swift",
+                    // non-swift files are ignored.
+                    "/path/to/file/three",
+                ],
+                expectedFiles: [
+                    "/path/to/file/one.swift",
+                    "/path/to/file/two.swift",
+                ]
+            ),
+            (
+                inputFiles: [
+                    "john.swift",
+                    "/path/matt.swift",
+                ],
+                expectedFiles: [
+                    "john.swift",
+                    "/path/matt.swift",
+                ]
+            ),
+        ] as [(inputFiles: [String], expectedFiles: [String])]
+    )
+    func buildLintCommandArguments(inputFiles: [String], expectedFiles: [String]) throws {
+        let files = try inputFiles.map {
+            try #require(URL(string: $0))
+        }
+        let command = try #require(
+            try commandBuilder.buildLintCommand(
+                executable: .defaultExecutable,
+                pluginWorkDirectory: .defaultPluginWorkDirectory,
+                files: files
+            )
+        )
+
+        // We expect a series of common arguments, followed by the files to lint.
+        let expectedResult: [String] = ["format", "lint", "--parallel"] + expectedFiles
+        #expect(command.arguments == expectedResult)
+    }
+
+    @Test
+    func buildLintCommandEnvironmentIsEmpty() throws {
+        let command = try #require(
+            try commandBuilder.buildLintCommand(
+                executable: .defaultExecutable,
+                pluginWorkDirectory: .defaultPluginWorkDirectory,
+                files: .defaultFiles
+            )
+        )
+        let expectedResult: [String: String] = [:]
+        #expect(command.environment == expectedResult)
+    }
+
+    @Test
+    func buildLintCommandInputFilesOnlyContainSwiftFiles() throws {
+        let command = try #require(
+            try commandBuilder.buildLintCommand(
+                executable: .defaultExecutable,
+                pluginWorkDirectory: .defaultPluginWorkDirectory,
+                files: [
+                    .defaultFile(name: "one.swift"),
+                    .defaultFile(name: "two.swift"),
+                    .defaultFile(name: "three"),
+                ]
+            )
+        )
+
+        // We expect the file `three` to be filtered out as it doesn't have a `swift` extension.
+        let expectedResult: [URL] = try [
+            .defaultFile(name: "one.swift"),
+            .defaultFile(name: "two.swift"),
+        ]
+        #expect(command.inputFiles == expectedResult)
+    }
+
+    @Test
+    func buildLintCommandOutputFilesContainsStampFile() throws {
+        let command = try #require(
+            try commandBuilder.buildLintCommand(
+                executable: .defaultExecutable,
+                pluginWorkDirectory: .defaultPluginWorkDirectory,
+                files: .defaultFiles
+            )
+        )
+
+        let expectedResult: URL = try .defaultPluginWorkDirectory.appending(path: "lint.stamp")
+        #expect(command.outputFiles == [expectedResult])
+    }
+
+    @Test
+    func buildLintCommandOutputStampFileErrorFailsCommand() throws {
+        let error = MockError()
+        mockFileManager.writeError = error
+
+        #expect(throws: error) {
+            _ = try commandBuilder.buildLintCommand(
+                executable: .defaultExecutable,
+                pluginWorkDirectory: .defaultPluginWorkDirectory,
+                files: .defaultFiles
+            )
+        }
+    }
+}
+
+// MARK: - Helpers
+
+private final class MockFileManager: LintBuildPluginCore.FileManager {
+    private(set) var writeInputs: [(data: Data, url: URL)] = []
+    var writeError: (any Error)?
+
+    func write(_ data: Data, to url: URL) throws {
+        writeInputs.append((data, url))
+
+        if let writeError {
+            throw writeError
+        }
+    }
+}
+
+private struct MockError: Error, Equatable {}
+
+extension URL {
+    /// Default `executable` value for tests.
+    fileprivate static var defaultExecutable: URL {
+        get throws {
+            try #require(URL(string: "/path/to/tool"))
+        }
+    }
+
+    /// Default `pluginWorkDirectory` value for tests.
+    fileprivate static var defaultPluginWorkDirectory: URL {
+        get throws {
+            try #require(URL(string: "/path/to/directory"))
+        }
+    }
+
+    /// Default `file` value for tests.
+    fileprivate static func defaultFile(name: String) throws -> URL {
+        try #require(URL(string: "/path/to/file")).appending(component: name)
+    }
+}
+
+extension [URL] {
+    /// Default `files` value for tests.
+    fileprivate static var defaultFiles: [URL] {
+        get throws {
+            try [
+                .defaultFile(name: "one.swift"),
+                .defaultFile(name: "two.swift"),
+                .defaultFile(name: "three"),
+            ]
+        }
+    }
+}
