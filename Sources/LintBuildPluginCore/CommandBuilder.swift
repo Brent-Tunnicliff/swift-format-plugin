@@ -8,6 +8,9 @@ import Foundation
 /// Build plugins cannot have regular targets as dependencies, so created a symlink to this instead.
 @available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
 struct CommandBuilder {
+    static let enableLintingEnvironmentVariableName = "ENABLE_BUILD_LINTING"
+    static let enableLintingEnvironmentVariableValue = "1"
+
     private let fileManager: any FileManager
 
     init() {
@@ -21,11 +24,17 @@ struct CommandBuilder {
     func buildLintCommand(
         executable: URL,
         pluginWorkDirectory: URL,
-        files: [URL]
-    ) throws -> Configuration? {
+        files: [URL],
+        environmentVariables: [String: String]
+    ) throws -> BuildCommandResult {
+        let enableLintingValue = environmentVariables[Self.enableLintingEnvironmentVariableName]
+        guard enableLintingValue == Self.enableLintingEnvironmentVariableValue else {
+            return .lintingNotEnabled(enableLintingValue)
+        }
+
         let swiftFiles = files.filter { $0.pathExtension == "swift" }
         guard !swiftFiles.isEmpty else {
-            return nil
+            return .noSwiftFilesToLint
         }
 
         guard pluginWorkDirectory.isFileURL else {
@@ -35,13 +44,15 @@ struct CommandBuilder {
         let arguments = ["format", "lint", "--parallel"] + swiftFiles.map { $0.path(percentEncoded: false) }
 
         let displayName = "Linting the source code: \(executable.relativePath) \(arguments.joined(separator: " "))"
-        return Configuration(
-            displayName: displayName,
-            executable: executable,
-            arguments: arguments,
-            environment: [:],
-            inputFiles: swiftFiles,
-            outputFiles: [try recordStamp(pluginWorkDirectory: pluginWorkDirectory)]
+        return .configuration(
+            Configuration(
+                displayName: displayName,
+                executable: executable,
+                arguments: arguments,
+                environment: [:],
+                inputFiles: swiftFiles,
+                outputFiles: [try recordStamp(pluginWorkDirectory: pluginWorkDirectory)]
+            )
         )
     }
 
@@ -57,6 +68,34 @@ struct CommandBuilder {
 
 @available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
 extension CommandBuilder {
+    enum BuildCommandResult: Equatable {
+        case configuration(Configuration)
+        case noSwiftFilesToLint
+        case lintingNotEnabled(String?)
+
+        var message: String {
+            switch self {
+            case let .configuration(configuration):
+                "configuration '\(configuration)'"
+            case .noSwiftFilesToLint:
+                "no swift files present to lint"
+            case let .lintingNotEnabled(value):
+                """
+                environment variable '\(CommandBuilder.enableLintingEnvironmentVariableName)' \
+                not set to '\(CommandBuilder.enableLintingEnvironmentVariableValue)', \
+                value '\(value, default: "nil")'
+                """
+            }
+        }
+
+        var configurationValue: Configuration? {
+            switch self {
+            case let .configuration(configuration): configuration
+            case .noSwiftFilesToLint, .lintingNotEnabled: nil
+            }
+        }
+    }
+
     /// Simple representation of `PackagePlugin.Command.buildCommand`.
     ///
     /// As a simple type we can easily test against it. Remains a 1-to-1 of `PackagePlugin.Command.buildCommand` so not much logic is required to map.

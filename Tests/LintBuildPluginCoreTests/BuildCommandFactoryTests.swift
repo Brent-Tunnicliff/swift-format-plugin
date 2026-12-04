@@ -48,8 +48,9 @@ extension BuildCommandFactoryTests {
         let command = try commandBuilder.buildLintCommand(
             executable: executable,
             pluginWorkDirectory: pluginWorkDirectory,
-            files: .defaultFiles
-        )
+            files: .defaultFiles,
+            environmentVariables: .defaultEnvironmentVariables
+        ).configurationValue
 
         #expect(command == expectedResult)
     }
@@ -58,16 +59,17 @@ extension BuildCommandFactoryTests {
         ["/not/a/swift/file"],
         [],
     ])
-    func buildLintCommandReturnsNilWhenNoSwiftFiles(inputFiles: [String]) throws {
-        let command = try commandBuilder.buildLintCommand(
+    func buildLintCommandReturnsNoSwiftFilesToLintResultWhenNoSwiftFiles(inputFiles: [String]) throws {
+        let result = try commandBuilder.buildLintCommand(
             executable: .defaultExecutable,
             pluginWorkDirectory: .defaultPluginWorkDirectory,
             files: inputFiles.map {
                 URL(fileURLWithPath: $0)
-            }
+            },
+            environmentVariables: .defaultEnvironmentVariables
         )
 
-        #expect(command == nil)
+        #expect(result == .noSwiftFilesToLint)
     }
 
     @Test(
@@ -105,8 +107,9 @@ extension BuildCommandFactoryTests {
             try commandBuilder.buildLintCommand(
                 executable: executable,
                 pluginWorkDirectory: .defaultPluginWorkDirectory,
-                files: files
-            )
+                files: files,
+                environmentVariables: .defaultEnvironmentVariables
+            ).configurationValue
         )
 
         #expect(command.displayName == expectedResult)
@@ -123,8 +126,9 @@ extension BuildCommandFactoryTests {
             try commandBuilder.buildLintCommand(
                 executable: executable,
                 pluginWorkDirectory: .defaultPluginWorkDirectory,
-                files: .defaultFiles
-            )
+                files: .defaultFiles,
+                environmentVariables: .defaultEnvironmentVariables
+            ).configurationValue
         )
 
         #expect(command.executable == executable)
@@ -164,8 +168,9 @@ extension BuildCommandFactoryTests {
             try commandBuilder.buildLintCommand(
                 executable: .defaultExecutable,
                 pluginWorkDirectory: .defaultPluginWorkDirectory,
-                files: files
-            )
+                files: files,
+                environmentVariables: .defaultEnvironmentVariables
+            ).configurationValue
         )
 
         // We expect a series of common arguments, followed by the files to lint.
@@ -179,8 +184,9 @@ extension BuildCommandFactoryTests {
             try commandBuilder.buildLintCommand(
                 executable: .defaultExecutable,
                 pluginWorkDirectory: .defaultPluginWorkDirectory,
-                files: .defaultFiles
-            )
+                files: .defaultFiles,
+                environmentVariables: .defaultEnvironmentVariables
+            ).configurationValue
         )
         let expectedResult: [String: String] = [:]
         #expect(command.environment == expectedResult)
@@ -196,8 +202,9 @@ extension BuildCommandFactoryTests {
                     .defaultFile(name: "one.swift"),
                     .defaultFile(name: "two.swift"),
                     .defaultFile(name: "three"),
-                ]
-            )
+                ],
+                environmentVariables: .defaultEnvironmentVariables
+            ).configurationValue
         )
 
         // We expect the file `three` to be filtered out as it doesn't have a `swift` extension.
@@ -214,8 +221,9 @@ extension BuildCommandFactoryTests {
             try commandBuilder.buildLintCommand(
                 executable: .defaultExecutable,
                 pluginWorkDirectory: .defaultPluginWorkDirectory,
-                files: .defaultFiles
-            )
+                files: .defaultFiles,
+                environmentVariables: .defaultEnvironmentVariables
+            ).configurationValue
         )
 
         let expectedResult: URL = .defaultPluginWorkDirectory.appending(path: "lint.stamp")
@@ -231,7 +239,8 @@ extension BuildCommandFactoryTests {
             _ = try commandBuilder.buildLintCommand(
                 executable: .defaultExecutable,
                 pluginWorkDirectory: .defaultPluginWorkDirectory,
-                files: .defaultFiles
+                files: .defaultFiles,
+                environmentVariables: .defaultEnvironmentVariables
             )
         }
     }
@@ -246,7 +255,8 @@ extension BuildCommandFactoryTests {
         _ = try commandBuilder.buildLintCommand(
             executable: .defaultExecutable,
             pluginWorkDirectory: pluginWorkDirectory,
-            files: .defaultFiles
+            files: .defaultFiles,
+            environmentVariables: .defaultEnvironmentVariables
         )
 
         // We expect only one write to happen
@@ -268,7 +278,8 @@ extension BuildCommandFactoryTests {
         _ = try realCommandBuilder.buildLintCommand(
             executable: .defaultExecutable,
             pluginWorkDirectory: pluginWorkDirectory,
-            files: .defaultFiles
+            files: .defaultFiles,
+            environmentVariables: .defaultEnvironmentVariables
         )
 
         let expectedStampFileLocation = pluginWorkDirectory.appending(path: "lint.stamp").path(percentEncoded: false)
@@ -285,9 +296,59 @@ extension BuildCommandFactoryTests {
             _ = try commandBuilder.buildLintCommand(
                 executable: .defaultExecutable,
                 pluginWorkDirectory: pluginWorkDirectory,
-                files: .defaultFiles
+                files: .defaultFiles,
+                environmentVariables: .defaultEnvironmentVariables
             )
         }
+    }
+
+    @Test
+    func buildLintCommandReturnsLintingNotEnabledResultWhenEnvironmentVariableNotSet() throws {
+        let result = try commandBuilder.buildLintCommand(
+            executable: .defaultExecutable,
+            pluginWorkDirectory: .defaultPluginWorkDirectory,
+            files: .defaultFiles,
+            environmentVariables: [:]
+        )
+
+        #expect(result == .lintingNotEnabled(nil))
+    }
+
+    @Test
+    func buildLintCommandReturnsLintingNotEnabledResultWhenEnvironmentVariableNotExpectedValue() throws {
+        let result = try commandBuilder.buildLintCommand(
+            executable: .defaultExecutable,
+            pluginWorkDirectory: .defaultPluginWorkDirectory,
+            files: .defaultFiles,
+            environmentVariables: [CommandBuilder.enableLintingEnvironmentVariableName: "true"]
+        )
+
+        #expect(result == .lintingNotEnabled("true"))
+    }
+
+    @Test(
+        arguments: [
+            (
+                result: .noSwiftFilesToLint,
+                expectedMessage: "no swift files present to lint"
+            ),
+            (
+                result: .lintingNotEnabled(nil),
+                // maps missing value to "nil" in the message.
+                expectedMessage: "environment variable 'ENABLE_BUILD_LINTING' not set to '1', value 'nil'"
+            ),
+            (
+                result: .lintingNotEnabled("true"),
+                expectedMessage: "environment variable 'ENABLE_BUILD_LINTING' not set to '1', value 'true'"
+            ),
+            (
+                result: .lintingNotEnabled("0"),
+                expectedMessage: "environment variable 'ENABLE_BUILD_LINTING' not set to '1', value '0'"
+            ),
+        ] as [(result: CommandBuilder.BuildCommandResult, expectedMessage: String)]
+    )
+    func buildCommandResultMessage(result: CommandBuilder.BuildCommandResult, expectedMessage: String) {
+        #expect(result.message == expectedMessage)
     }
 }
 
@@ -333,5 +394,12 @@ extension [URL] {
             .defaultFile(name: "two.swift"),
             .defaultFile(name: "three"),
         ]
+    }
+}
+
+extension [String: String] {
+    /// Default `files` value for tests.
+    fileprivate static var defaultEnvironmentVariables: [String: String] {
+        [CommandBuilder.enableLintingEnvironmentVariableName: CommandBuilder.enableLintingEnvironmentVariableValue]
     }
 }

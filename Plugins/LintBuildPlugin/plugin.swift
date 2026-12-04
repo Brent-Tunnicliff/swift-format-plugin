@@ -44,14 +44,15 @@ extension LintBuildPlugin {
         pluginWorkDirectory: URL,
         files: [URL]
     ) throws -> Command? {
-        let command = try commandBuilder.buildLintCommand(
+        let result = try commandBuilder.buildLintCommand(
             executable: tool.url,
             pluginWorkDirectory: pluginWorkDirectory,
-            files: files
+            files: files,
+            environmentVariables: ProcessInfo.processInfo.environment
         )
 
-        guard let buildCommand = command?.asBuildCommand() else {
-            Diagnostics.remark("Skipping: no swift files present to lint")
+        guard let buildCommand = result.configurationValue?.asBuildCommand() else {
+            Diagnostics.remark("Skipping linting: \(result.message)")
             return nil
         }
 
