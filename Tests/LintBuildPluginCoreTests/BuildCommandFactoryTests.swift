@@ -5,20 +5,13 @@ import Testing
 @testable import LintBuildPluginCore
 
 struct BuildCommandFactoryTests {
-    private let commandBuilder: CommandBuilder
     private let mockFileManager = MockFileManager()
 
-    init() {
-        self.commandBuilder = CommandBuilder(fileManager: mockFileManager)
-    }
-}
-
-// MARK: - Tests: buildLintCommand
-
-extension BuildCommandFactoryTests {
     /// General high level comparison of whole buildLintCommand response.
     @Test
+    @available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
     func buildLintCommandEquals() throws {
+        let commandBuilder = CommandBuilder(fileManager: mockFileManager)
         let executable = URL.defaultExecutable
         let pluginWorkDirectory = URL.defaultPluginWorkDirectory
 
@@ -59,7 +52,9 @@ extension BuildCommandFactoryTests {
         ["/not/a/swift/file"],
         [],
     ])
+    @available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
     func buildLintCommandReturnsNoSwiftFilesToLintResultWhenNoSwiftFiles(inputFiles: [String]) throws {
+        let commandBuilder = CommandBuilder(fileManager: mockFileManager)
         let result = try commandBuilder.buildLintCommand(
             executable: .defaultExecutable,
             pluginWorkDirectory: .defaultPluginWorkDirectory,
@@ -97,7 +92,9 @@ extension BuildCommandFactoryTests {
             ),
         ] as [(executable: String, files: [String], expectedResult: String)]
     )
+    @available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
     func buildLintCommandDisplayName(executable: String, files: [String], expectedResult: String) throws {
+        let commandBuilder = CommandBuilder(fileManager: mockFileManager)
         let executable = URL(fileURLWithPath: executable)
         let files = try files.map {
             try #require(URL(string: $0))
@@ -120,7 +117,9 @@ extension BuildCommandFactoryTests {
         "/path/to/tool",
         "hello",
     ])
+    @available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
     func buildLintCommandExecutable(_ argument: String) throws {
+        let commandBuilder = CommandBuilder(fileManager: mockFileManager)
         let executable = URL(fileURLWithPath: argument)
         let command = try #require(
             try commandBuilder.buildLintCommand(
@@ -160,7 +159,9 @@ extension BuildCommandFactoryTests {
             ),
         ] as [(inputFiles: [String], expectedFiles: [String])]
     )
+    @available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
     func buildLintCommandArguments(inputFiles: [String], expectedFiles: [String]) throws {
+        let commandBuilder = CommandBuilder(fileManager: mockFileManager)
         let files = try inputFiles.map {
             try #require(URL(string: $0))
         }
@@ -179,7 +180,9 @@ extension BuildCommandFactoryTests {
     }
 
     @Test
+    @available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
     func buildLintCommandEnvironmentIsEmpty() throws {
+        let commandBuilder = CommandBuilder(fileManager: mockFileManager)
         let command = try #require(
             try commandBuilder.buildLintCommand(
                 executable: .defaultExecutable,
@@ -193,7 +196,9 @@ extension BuildCommandFactoryTests {
     }
 
     @Test
+    @available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
     func buildLintCommandInputFilesOnlyContainSwiftFiles() throws {
+        let commandBuilder = CommandBuilder(fileManager: mockFileManager)
         let command = try #require(
             try commandBuilder.buildLintCommand(
                 executable: .defaultExecutable,
@@ -216,7 +221,9 @@ extension BuildCommandFactoryTests {
     }
 
     @Test
+    @available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
     func buildLintCommandOutputFilesContainsStampFile() throws {
+        let commandBuilder = CommandBuilder(fileManager: mockFileManager)
         let command = try #require(
             try commandBuilder.buildLintCommand(
                 executable: .defaultExecutable,
@@ -231,7 +238,9 @@ extension BuildCommandFactoryTests {
     }
 
     @Test
+    @available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
     func buildLintCommandOutputStampFileErrorFailsCommand() throws {
+        let commandBuilder = CommandBuilder(fileManager: mockFileManager)
         let error = MockError()
         mockFileManager.writeError = error
 
@@ -250,7 +259,9 @@ extension BuildCommandFactoryTests {
         (pluginWorkDirectory: "/path/to/other/directory", expectedStampFilePath: "/path/to/other/directory/lint.stamp"),
         (pluginWorkDirectory: "/", expectedStampFilePath: "/lint.stamp"),
     ])
+    @available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
     func buildLintCommandGeneratesStampFile(pluginWorkDirectory: String, expectedStampFilePath: String) throws {
+        let commandBuilder = CommandBuilder(fileManager: mockFileManager)
         let pluginWorkDirectory = URL(fileURLWithPath: pluginWorkDirectory)
         _ = try commandBuilder.buildLintCommand(
             executable: .defaultExecutable,
@@ -272,6 +283,7 @@ extension BuildCommandFactoryTests {
 
     /// Sanity integration check that we are actually writing to the stamp file to disk.
     @Test
+    @available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
     func buildLintCommandGeneratesStampFileIntegrationTest() throws {
         let realCommandBuilder = CommandBuilder()
         let pluginWorkDirectory = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
@@ -288,7 +300,9 @@ extension BuildCommandFactoryTests {
     }
 
     @Test
+    @available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
     func buildLintCommandThrowsIfPluginWorkDirectoryNotFileURL() throws {
+        let commandBuilder = CommandBuilder(fileManager: mockFileManager)
         let pluginWorkDirectory = try #require(URL(string: "https://www.google.com/"))
         let expectedError = CommandBuilder.Error.pluginWorkDirectoryNotFileURL(pluginWorkDirectory)
 
@@ -303,7 +317,9 @@ extension BuildCommandFactoryTests {
     }
 
     @Test
+    @available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
     func buildLintCommandReturnsLintingNotEnabledResultWhenEnvironmentVariableNotSet() throws {
+        let commandBuilder = CommandBuilder(fileManager: mockFileManager)
         let result = try commandBuilder.buildLintCommand(
             executable: .defaultExecutable,
             pluginWorkDirectory: .defaultPluginWorkDirectory,
@@ -315,7 +331,9 @@ extension BuildCommandFactoryTests {
     }
 
     @Test
+    @available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
     func buildLintCommandReturnsLintingNotEnabledResultWhenEnvironmentVariableNotExpectedValue() throws {
+        let commandBuilder = CommandBuilder(fileManager: mockFileManager)
         let result = try commandBuilder.buildLintCommand(
             executable: .defaultExecutable,
             pluginWorkDirectory: .defaultPluginWorkDirectory,
@@ -347,6 +365,7 @@ extension BuildCommandFactoryTests {
             ),
         ] as [(result: CommandBuilder.BuildCommandResult, expectedMessage: String)]
     )
+    @available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
     func buildCommandResultMessage(result: CommandBuilder.BuildCommandResult, expectedMessage: String) {
         #expect(result.message == expectedMessage)
     }
@@ -399,6 +418,7 @@ extension [URL] {
 
 extension [String: String] {
     /// Default `files` value for tests.
+    @available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
     fileprivate static var defaultEnvironmentVariables: [String: String] {
         [CommandBuilder.enableLintingEnvironmentVariableName: CommandBuilder.enableLintingEnvironmentVariableValue]
     }
