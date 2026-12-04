@@ -4,6 +4,13 @@ import Foundation
 import Testing
 @testable import LintBuildPluginCore
 
+#if os(WASI)
+    // WASM does not support writing to disk, but its not an issue as we don't expect WASM to be building a project.
+    let disableIntegrationTest = true
+#else
+    let disableIntegrationTest = false
+#endif
+
 struct BuildCommandFactoryTests {
     private let mockFileManager = MockFileManager()
 
@@ -282,7 +289,7 @@ struct BuildCommandFactoryTests {
     }
 
     /// Sanity integration check that we are actually writing to the stamp file to disk.
-    @Test
+    @Test(.disabled(if: disableIntegrationTest))
     @available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
     func buildLintCommandGeneratesStampFileIntegrationTest() throws {
         let realCommandBuilder = CommandBuilder()
