@@ -407,6 +407,7 @@ extension URL {
     }
 
     /// Default `file` value for tests.
+    @available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
     fileprivate static func defaultFile(name: String) -> URL {
         URL(fileURLWithPath: "/path/to/file").appending(component: name)
     }
@@ -414,6 +415,7 @@ extension URL {
 
 extension [URL] {
     /// Default `files` value for tests.
+    @available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
     fileprivate static var defaultFiles: [URL] {
         [
             .defaultFile(name: "one.swift"),
