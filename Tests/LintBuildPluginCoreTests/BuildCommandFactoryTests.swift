@@ -241,14 +241,12 @@ extension BuildCommandFactoryTests {
         (pluginWorkDirectory: "/path/to/other/directory", expectedStampFilePath: "/path/to/other/directory/lint.stamp"),
         (pluginWorkDirectory: "/", expectedStampFilePath: "/lint.stamp"),
     ])
-    func gettingBuildLintCommandGeneratesStampFile(pluginWorkDirectory: String, expectedStampFilePath: String) throws {
+    func buildLintCommandGeneratesStampFile(pluginWorkDirectory: String, expectedStampFilePath: String) throws {
         let pluginWorkDirectory = URL(fileURLWithPath: pluginWorkDirectory)
-        _ = try #require(
-            try commandBuilder.buildLintCommand(
-                executable: .defaultExecutable,
-                pluginWorkDirectory: pluginWorkDirectory,
-                files: .defaultFiles
-            )
+        _ = try commandBuilder.buildLintCommand(
+            executable: .defaultExecutable,
+            pluginWorkDirectory: pluginWorkDirectory,
+            files: .defaultFiles
         )
 
         // We expect only one write to happen
@@ -264,7 +262,7 @@ extension BuildCommandFactoryTests {
 
     /// Sanity integration check that we are actually writing to the stamp file to disk.
     @Test
-    func stampFileGenerationIntegrationTest() throws {
+    func buildLintCommandGeneratesStampFileIntegrationTest() throws {
         let realCommandBuilder = CommandBuilder()
         let pluginWorkDirectory = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
         _ = try realCommandBuilder.buildLintCommand(
@@ -276,6 +274,20 @@ extension BuildCommandFactoryTests {
         let expectedStampFileLocation = pluginWorkDirectory.appending(path: "lint.stamp").path(percentEncoded: false)
         let fileManager = Foundation.FileManager.default
         #expect(fileManager.fileExists(atPath: expectedStampFileLocation) == true)
+    }
+
+    @Test
+    func buildLintCommandThrowsIfPluginWorkDirectoryNotFileURL() throws {
+        let pluginWorkDirectory = try #require(URL(string: "https://www.google.com/"))
+        let expectedError = CommandBuilder.Error.pluginWorkDirectoryNotFileURL(pluginWorkDirectory)
+
+        #expect(throws: expectedError) {
+            _ = try commandBuilder.buildLintCommand(
+                executable: .defaultExecutable,
+                pluginWorkDirectory: pluginWorkDirectory,
+                files: .defaultFiles
+            )
+        }
     }
 }
 

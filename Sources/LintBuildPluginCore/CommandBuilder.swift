@@ -28,6 +28,10 @@ struct CommandBuilder {
             return nil
         }
 
+        guard pluginWorkDirectory.isFileURL else {
+            throw Error.pluginWorkDirectoryNotFileURL(pluginWorkDirectory)
+        }
+
         let arguments = ["format", "lint", "--parallel"] + swiftFiles.map { $0.path(percentEncoded: false) }
 
         let displayName = "Linting the source code: \(executable.relativePath) \(arguments.joined(separator: " "))"
@@ -63,6 +67,17 @@ extension CommandBuilder {
         let environment: [String: String]
         let inputFiles: [URL]
         let outputFiles: [URL]
+    }
+
+    enum Error: Swift.Error, CustomStringConvertible, Equatable {
+        case pluginWorkDirectoryNotFileURL(URL)
+
+        var description: String {
+            switch self {
+            case let .pluginWorkDirectoryNotFileURL(value):
+                "pluginWorkDirectory not a file URL '\(value.absoluteString)'"
+            }
+        }
     }
 }
 
