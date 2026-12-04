@@ -19,10 +19,10 @@ extension BuildCommandFactoryTests {
     /// General high level comparison of whole buildLintCommand response.
     @Test
     func buildLintCommandEquals() throws {
-        let executable = try URL.defaultExecutable
-        let pluginWorkDirectory = try URL.defaultPluginWorkDirectory
+        let executable = URL.defaultExecutable
+        let pluginWorkDirectory = URL.defaultPluginWorkDirectory
 
-        let expectedResult = try CommandBuilder.Configuration(
+        let expectedResult = CommandBuilder.Configuration(
             displayName: """
                 Linting the source code: /path/to/tool format lint --parallel \
                 /path/to/file/one.swift /path/to/file/two.swift
@@ -63,7 +63,7 @@ extension BuildCommandFactoryTests {
             executable: .defaultExecutable,
             pluginWorkDirectory: .defaultPluginWorkDirectory,
             files: inputFiles.map {
-                try #require(URL(string: $0))
+                URL(fileURLWithPath: $0)
             }
         )
 
@@ -96,7 +96,7 @@ extension BuildCommandFactoryTests {
         ] as [(executable: String, files: [String], expectedResult: String)]
     )
     func buildLintCommandDisplayName(executable: String, files: [String], expectedResult: String) throws {
-        let executable = try #require(URL(string: executable))
+        let executable = URL(fileURLWithPath: executable)
         let files = try files.map {
             try #require(URL(string: $0))
         }
@@ -118,7 +118,7 @@ extension BuildCommandFactoryTests {
         "hello",
     ])
     func buildLintCommandExecutable(_ argument: String) throws {
-        let executable = try #require(URL(string: argument))
+        let executable = URL(fileURLWithPath: argument)
         let command = try #require(
             try commandBuilder.buildLintCommand(
                 executable: executable,
@@ -201,7 +201,7 @@ extension BuildCommandFactoryTests {
         )
 
         // We expect the file `three` to be filtered out as it doesn't have a `swift` extension.
-        let expectedResult: [URL] = try [
+        let expectedResult: [URL] = [
             .defaultFile(name: "one.swift"),
             .defaultFile(name: "two.swift"),
         ]
@@ -218,7 +218,7 @@ extension BuildCommandFactoryTests {
             )
         )
 
-        let expectedResult: URL = try .defaultPluginWorkDirectory.appending(path: "lint.stamp")
+        let expectedResult: URL = .defaultPluginWorkDirectory.appending(path: "lint.stamp")
         #expect(command.outputFiles == [expectedResult])
     }
 
@@ -234,6 +234,48 @@ extension BuildCommandFactoryTests {
                 files: .defaultFiles
             )
         }
+    }
+
+    @Test(arguments: [
+        (pluginWorkDirectory: "/path/to/directory", expectedStampFilePath: "/path/to/directory/lint.stamp"),
+        (pluginWorkDirectory: "/path/to/other/directory", expectedStampFilePath: "/path/to/other/directory/lint.stamp"),
+        (pluginWorkDirectory: "/", expectedStampFilePath: "/lint.stamp"),
+    ])
+    func gettingBuildLintCommandGeneratesStampFile(pluginWorkDirectory: String, expectedStampFilePath: String) throws {
+        let pluginWorkDirectory = URL(fileURLWithPath: pluginWorkDirectory)
+        _ = try #require(
+            try commandBuilder.buildLintCommand(
+                executable: .defaultExecutable,
+                pluginWorkDirectory: pluginWorkDirectory,
+                files: .defaultFiles
+            )
+        )
+
+        // We expect only one write to happen
+        #expect(mockFileManager.writeInputs.count == 1)
+
+        let writeInputs = try #require(mockFileManager.writeInputs.first)
+
+        // We expect the data we are writing to be empty, the file needs to exist but does not need any content.
+        #expect(writeInputs.data.isEmpty == true)
+
+        #expect(writeInputs.url.path(percentEncoded: false) == expectedStampFilePath)
+    }
+
+    /// Sanity integration check that we are actually writing to the stamp file to disk.
+    @Test
+    func stampFileGenerationIntegrationTest() throws {
+        let realCommandBuilder = CommandBuilder()
+        let pluginWorkDirectory = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+        _ = try realCommandBuilder.buildLintCommand(
+            executable: .defaultExecutable,
+            pluginWorkDirectory: pluginWorkDirectory,
+            files: .defaultFiles
+        )
+
+        let expectedStampFileLocation = pluginWorkDirectory.appending(path: "lint.stamp").path(percentEncoded: false)
+        let fileManager = Foundation.FileManager.default
+        #expect(fileManager.fileExists(atPath: expectedStampFileLocation) == true)
     }
 }
 
@@ -257,33 +299,27 @@ private struct MockError: Error, Equatable {}
 extension URL {
     /// Default `executable` value for tests.
     fileprivate static var defaultExecutable: URL {
-        get throws {
-            try #require(URL(string: "/path/to/tool"))
-        }
+        URL(fileURLWithPath: "/path/to/tool")
     }
 
     /// Default `pluginWorkDirectory` value for tests.
     fileprivate static var defaultPluginWorkDirectory: URL {
-        get throws {
-            try #require(URL(string: "/path/to/directory"))
-        }
+        URL(fileURLWithPath: "/path/to/directory")
     }
 
     /// Default `file` value for tests.
-    fileprivate static func defaultFile(name: String) throws -> URL {
-        try #require(URL(string: "/path/to/file")).appending(component: name)
+    fileprivate static func defaultFile(name: String) -> URL {
+        URL(fileURLWithPath: "/path/to/file").appending(component: name)
     }
 }
 
 extension [URL] {
     /// Default `files` value for tests.
     fileprivate static var defaultFiles: [URL] {
-        get throws {
-            try [
-                .defaultFile(name: "one.swift"),
-                .defaultFile(name: "two.swift"),
-                .defaultFile(name: "three"),
-            ]
-        }
+        [
+            .defaultFile(name: "one.swift"),
+            .defaultFile(name: "two.swift"),
+            .defaultFile(name: "three"),
+        ]
     }
 }

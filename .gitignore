@@ -97,3 +97,6 @@ iOSInjectionProject/
 # Bundler
 
 .bundle/ruby/
+
+# Generated files during tests
+Tests/**/lint.stamp
