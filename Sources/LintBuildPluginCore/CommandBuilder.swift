@@ -94,10 +94,7 @@ extension CommandBuilder {
         private func lintingNotEnabledMessage(_ value: String?) -> String {
             let leadingMessage = "environment variable '\(CommandBuilder.enableLintingEnvironmentVariableName)'"
             let trailingMessage = "set to '\(CommandBuilder.enableLintingEnvironmentVariableValue)' to enable linting"
-
-            let valuePartOfMessage = value.map {
-                "set to unknown value '\($0)'"
-            } ?? "missing"
+            let valuePartOfMessage = value.map({ "set to unknown value '\($0)'" }) ?? "missing"
 
             return "\(leadingMessage) \(valuePartOfMessage), \(trailingMessage)"
         }
