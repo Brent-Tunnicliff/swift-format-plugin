@@ -19,10 +19,10 @@ jobs:
       fail-fast: false
       matrix:
         target: [
-          { platform: "iOS", simulator_version: "26" },
-          { platform: "tvOS", simulator_version: "26" },
-          { platform: "watchOS", simulator_version: "26" },
-          { platform: "visionOS", simulator_version: "26" },
+          { platform: "iOS", simulator_version: "27.2" },
+          { platform: "tvOS", simulator_version: "27.2" },
+          { platform: "watchOS", simulator_version: "27.2" },
+          { platform: "visionOS", simulator_version: "27.2" },
 
           # macOS runs on the host and doesn't need a simulator.
           { platform: "macOS", simulator_version: "" }
@@ -30,10 +30,10 @@ jobs:
     uses: Brent-Tunnicliff/workflow-common-apple/.github/workflows/xcodebuild.yml@v2
     with:
       platform: "${{ matrix.target.platform }}"
-      runs_on: "macos-26"
+      runs_on: "xcode-27"
       scheme: "swift-format-plugin"
       simulator_version: "${{ matrix.target.simulator_version }}"
-      xcode_path: "/Applications/Xcode_26.6.app"
+      xcode_path: "/Applications/Xcode_27.2.app"
 
   swift:
     strategy:
@@ -54,22 +54,23 @@ jobs:
       # Don't cancel the other matrix values if one fails.
       fail-fast: false
       matrix:
-        platform: ["android", "wasm"]
-        swift_version: ["6.3.3"]
+        platform: [
+          { sdks: "android", triple: "aarch64-unknown-linux-android28" },
+          { sdks: "wasm", triple: "wasm32-unknown-wasip1" }
+        ]
+        swift_version: ["6.4.3"]
     uses: Brent-Tunnicliff/workflow-common-apple/.github/workflows/swift.yml@v2
-    name: "swift (${{ matrix.platform }})"
+    name: "swift (${{ matrix.platform.sdks }})"
     with:
       # A bug with wasm means that we cannot run tests if exporting a report, so better to run tests with no report.
-      generate_test_report: ${{ matrix.platform != 'wasm' }}
+      generate_test_report: ${{ matrix.platform.sdks != 'wasm' }}
       runs_on: "ubuntu-latest"
-      sdks: "${{ matrix.platform }}"
+      sdks: "${{ matrix.platform.sdks }}"
       # Android requires building and deploying the tests bundle to an emulator to test, so just skipping.
-      skip_tests: ${{ matrix.platform == 'android' }}
-      swift_sdk: "swift-${{ matrix.swift_version }}-RELEASE_${{ matrix.platform }}"
+      skip_tests: ${{ matrix.platform.sdks == 'android' }}
+      swift_sdk: "swift-${{ matrix.swift_version }}-RELEASE_${{ matrix.platform.sdks }}"
       swift_version: "${{ matrix.swift_version }}"
+      triple: "${{ matrix.platform.triple }}"
 
   lint:
     uses: Brent-Tunnicliff/workflow-common-apple/.github/workflows/lint.yml@v2
-    with:
-      runs_on: "macos-26"
-

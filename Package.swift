@@ -17,6 +17,12 @@ let package = Package(
             name: "LintBuildPlugin",
             capability: .buildTool()
         ),
+        .target(name: "LintBuildPluginCore"),
+        .testTarget(
+            name: "LintBuildPluginCoreTests",
+            dependencies: ["LintBuildPluginCore"],
+            plugins: ["LintBuildPlugin"]
+        ),
         .testTarget(
             name: "InternalDebuggingTarget",
             plugins: ["LintBuildPlugin"]

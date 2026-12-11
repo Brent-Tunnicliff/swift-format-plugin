@@ -32,7 +32,26 @@ let package = Package(
 )
 ```
 
-`LintBuildPlugin` attempts to use the target swift files as inputs and a empty stamp file as output in an attempt to only run if swift files have changed since last run.   
+`LintBuildPlugin` attempts to use the target swift files as inputs and a empty stamp file as output in an attempt to only run if swift files have changed since last run.
+
+Linting at build time is opt-in and will be skipped unless you set the environment variable `ENABLE_BUILD_LINTING=1`.
+
+For use with swift, you can define it with the command
+```
+ ENABLE_BUILD_LINTING=1 swift build
+```
+or set it globally if prefered as the usual way you manage your environment variables.
+
+For use with xcode, you can define it with the terminal command
+```
+launchctl setenv ENABLE_BUILD_LINTING 1
+```
+to set it as an environment variable seen by xcode at build time.
+
+You can then remove later with
+```
+launchctl unsetenv ENABLE_BUILD_LINTING
+```
 
 ## Source Stability
 

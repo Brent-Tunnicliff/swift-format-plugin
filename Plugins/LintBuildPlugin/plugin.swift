@@ -5,6 +5,7 @@ import PackagePlugin
 
 @main
 struct LintBuildPlugin: BuildToolPlugin {
+    private let commandBuilder = CommandBuilder()
     private let swift = "swift"
 
     /// Entry point for creating build commands for targets in Swift packages.
@@ -16,7 +17,7 @@ struct LintBuildPlugin: BuildToolPlugin {
                 files: (target.sourceModule?.sourceFiles.map(\.url) ?? [])
                     + [context.package.directoryURL.appending(path: "Package.swift")]
             )
-        ]
+        ].compactMap { $0 }
     }
 }
 
@@ -32,7 +33,7 @@ struct LintBuildPlugin: BuildToolPlugin {
                     pluginWorkDirectory: context.pluginWorkDirectoryURL,
                     files: target.inputFiles.map(\.url)
                 )
-            ]
+            ].compactMap { $0 }
         }
     }
 #endif
@@ -42,28 +43,33 @@ extension LintBuildPlugin {
         tool: PluginContext.Tool,
         pluginWorkDirectory: URL,
         files: [URL]
-    ) throws -> Command {
-        let executable = tool.url
-        let swiftFiles = files.filter { $0.pathExtension == "swift" }
+    ) throws -> Command? {
+        let result = try commandBuilder.buildLintCommand(
+            executable: tool.url,
+            pluginWorkDirectory: pluginWorkDirectory,
+            files: files,
+            environmentVariables: ProcessInfo.processInfo.environment
+        )
 
-        let arguments = ["format", "lint", "--parallel"] + swiftFiles.map { $0.path(percentEncoded: false) }
+        guard let buildCommand = result.configurationValue?.asBuildCommand() else {
+            Diagnostics.remark("Skipping linting: \(result.message)")
+            return nil
+        }
 
-        let displayName = "Linting the source code: \(executable.relativePath) \(arguments.joined(separator: " "))"
-        return .buildCommand(
+        Diagnostics.remark("Linting enabled for build")
+        return buildCommand
+    }
+}
+
+extension CommandBuilder.Configuration {
+    fileprivate func asBuildCommand() -> Command {
+        .buildCommand(
             displayName: displayName,
             executable: executable,
             arguments: arguments,
-            inputFiles: swiftFiles,
-            outputFiles: [try recordStamp(pluginWorkDirectory: pluginWorkDirectory)]
+            environment: environment,
+            inputFiles: inputFiles,
+            outputFiles: outputFiles
         )
-    }
-
-    /// Create a stamp file for "outputFiles" as a hack so we only run when input files are edited.
-    ///
-    /// This is a hack because we need to declare both input and output files to only run when input files change.
-    private func recordStamp(pluginWorkDirectory: URL) throws -> URL {
-        let stamp = pluginWorkDirectory.appending(path: "lint.stamp")
-        try Data().write(to: stamp)
-        return stamp
     }
 }
