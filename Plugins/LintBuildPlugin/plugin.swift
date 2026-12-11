@@ -56,6 +56,7 @@ extension LintBuildPlugin {
             return nil
         }
 
+        Diagnostics.remark("Linting enabled for build")
         return buildCommand
     }
 }

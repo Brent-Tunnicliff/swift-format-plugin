@@ -80,11 +80,7 @@ extension CommandBuilder {
             case .noSwiftFilesToLint:
                 "no swift files present to lint"
             case let .lintingNotEnabled(value):
-                """
-                environment variable '\(CommandBuilder.enableLintingEnvironmentVariableName)' \
-                not set to '\(CommandBuilder.enableLintingEnvironmentVariableValue)', \
-                value '\(value, default: "nil")'
-                """
+                lintingNotEnabledMessage(value)
             }
         }
 
@@ -93,6 +89,17 @@ extension CommandBuilder {
             case let .configuration(configuration): configuration
             case .noSwiftFilesToLint, .lintingNotEnabled: nil
             }
+        }
+
+        private func lintingNotEnabledMessage(_ value: String?) -> String {
+            let leadingMessage = "environment variable '\(CommandBuilder.enableLintingEnvironmentVariableName)'"
+            let trailingMessage = "set to '\(CommandBuilder.enableLintingEnvironmentVariableValue)' to enable linting"
+
+            let valuePartOfMessage = value.map {
+                "set to unknown value '\($0)'"
+            } ?? "missing"
+
+            return "\(leadingMessage) \(valuePartOfMessage), \(trailingMessage)"
         }
     }
 

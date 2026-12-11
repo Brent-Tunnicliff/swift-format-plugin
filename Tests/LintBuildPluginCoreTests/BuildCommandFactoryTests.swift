@@ -359,16 +359,19 @@ struct BuildCommandFactoryTests {
             ),
             (
                 result: .lintingNotEnabled(nil),
-                // maps missing value to "nil" in the message.
-                expectedMessage: "environment variable 'ENABLE_BUILD_LINTING' not set to '1', value 'nil'"
+                expectedMessage: "environment variable 'ENABLE_BUILD_LINTING' missing, set to '1' to enable linting"
             ),
             (
                 result: .lintingNotEnabled("true"),
-                expectedMessage: "environment variable 'ENABLE_BUILD_LINTING' not set to '1', value 'true'"
+                expectedMessage: """
+                environment variable 'ENABLE_BUILD_LINTING' set to unknown value 'true', set to '1' to enable linting
+                """
             ),
             (
                 result: .lintingNotEnabled("0"),
-                expectedMessage: "environment variable 'ENABLE_BUILD_LINTING' not set to '1', value '0'"
+                expectedMessage: """
+                environment variable 'ENABLE_BUILD_LINTING' set to unknown value '0', set to '1' to enable linting
+                """
             ),
         ] as [(result: CommandBuilder.BuildCommandResult, expectedMessage: String)]
     )
